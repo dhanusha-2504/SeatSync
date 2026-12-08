@@ -1,0 +1,109 @@
+// Prisma schema for SeatSync
+// PostgreSQL is the single source of truth for users, events, seat holds, and bookings.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  ADMIN
+}
+
+enum SeatHoldStatus {
+  ACTIVE
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id                 Int                 @id @default(autoincrement())
+  name               String
+  email              String              @unique
+  passwordHash       String
+  role               UserRole            @default(STUDENT)
+  createdAt          DateTime            @default(now())
+
+  seatHolds          SeatHold[]
+  bookings           Booking[]
+  inventoryAuditLogs InventoryAuditLog[]
+}
+
+model Event {
+  id                 Int                 @id @default(autoincrement())
+  title              String
+  description        String
+  location           String
+  eventDate          DateTime
+  ticketPrice        Decimal             @db.Decimal(10, 2)
+  capacity           Int
+  remainingSeats     Int
+  createdAt          DateTime            @default(now())
+
+  seatHolds          SeatHold[]
+  bookings           Booking[]
+  inventoryAuditLogs InventoryAuditLog[]
+}
+
+model SeatHold {
+  id        Int            @id @default(autoincrement())
+  userId    Int
+  eventId   Int
+  quantity  Int
+  status    SeatHoldStatus @default(ACTIVE)
+  expiresAt DateTime       @db.Timestamptz(3)
+  createdAt DateTime       @default(now())
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  booking   Booking?
+
+  @@index([userId])
+  @@index([eventId, status, expiresAt])
+}
+
+model Booking {
+  id             Int           @id @default(autoincrement())
+  userId         Int
+  eventId        Int
+  seatHoldId     Int           @unique
+  quantity       Int
+  status         BookingStatus @default(CONFIRMED)
+  idempotencyKey String
+  createdAt      DateTime      @default(now())
+
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event          Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  seatHold       SeatHold      @relation(fields: [seatHoldId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, idempotencyKey])
+  @@index([eventId])
+}
+
+model InventoryAuditLog {
+  id                 Int      @id @default(autoincrement())
+  eventId            Int
+  performedByUserId  Int
+  previousRemaining  Int
+  correctedRemaining Int
+  expectedRemaining  Int
+  difference         Int
+  reason             String
+  createdAt          DateTime @default(now())
+
+  event              Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  performedBy        User     @relation(fields: [performedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([eventId, createdAt])
+}
