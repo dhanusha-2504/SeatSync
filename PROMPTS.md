@@ -247,3 +247,94 @@ This file records the actual prompts, AI-generated outputs, observed issues, cor
   - Commits and pushing to the private GitHub repository are intentionally left for user review and approval.
 - **Corrections Made by Me:** *Pending user review, commits, and push.*
 - **Git Commit:** *Pending commit (suggested: `docs: add comprehensive README.md and PROMPTS.md`)*
+
+---
+
+## Phase 15: Local PostgreSQL 17 Setup & Database Configuration
+
+- **Date:** 2026-12-07 (`22:45 +05:30` – `2026-12-08 00:14 +05:30`)
+- **Prompts Given to Antigravity:**
+  1. *(2026-12-07 `22:45 +05:30`)* `run the code`
+  2. *(2026-12-07 `22:49 +05:30`)* `Is there anything I have to do. any Installations or database set up and API key`
+  3. *(2026-12-07 `23:20 +05:30`)* `I installed the postergreSOL. no what to do`
+  4. *(2026-12-07 `23:29 +05:30`)* `what to do now` *(with PowerShell screenshot showing `psql` password prompt)*
+  5. *(2026-12-07 `23:33 +05:30`)* `it doesn't type any thing` *(note on hidden terminal password entry)*
+  6. *(2026-12-07 `23:36 +05:30`)* `now what to do` *(with screenshot confirming `CREATE DATABASE seatsync_test;`)*
+  7. *(2026-12-07 `23:44 +05:30`)* *(Screenshot confirming `CREATE DATABASE seatsync;` and `\conninfo` connected to `seatsync_test`)*
+  8. *(2026-12-07 `23:45 +05:30`)* `what is the password`
+  9. *(2026-12-07 `23:51 +05:30`)*
+     > I have successfully installed PostgreSQL 17 and created a local PostgreSQL database named: `seatsync_test` (`postgres@localhost:5432`). Configure my existing SeatSync project to use this PostgreSQL database through Prisma. Inspect schema/migrations/.env, configure `DATABASE_URL` with `YOUR_PASSWORD` placeholder, run `npx prisma validate`, apply migrations, run `npx prisma generate`, verify tables/constraints, and report without modifying app logic or exposing credentials.
+  10. *(2026-12-08 `00:08 +05:30`)* `yes entered the password now what to do now`
+  11. *(2026-12-08 `00:14 +05:30`)* `done`
+- **Summary of AI-Generated Output:**
+  - Guided local PostgreSQL 17 installation, hidden password entry in `psql.exe`, and creation of `seatsync_test` and `seatsync`.
+  - Created gitignored `backend/.env`, validated `backend/prisma/schema.prisma`, applied all 4 existing migrations (`20261206180000_init` through `20261207000000_add_inventory_audit_log`) to `seatsync_test`, generated Prisma Client (`v6.19.3`), and verified all 5 tables (`User`, `Event`, `SeatHold`, `Booking`, `InventoryAuditLog`) plus primary, foreign, unique, and `CHECK` constraints.
+- **Problems / Issues Noticed:**
+  - `npx prisma migrate deploy` initially failed with `P1000` before the local password was saved in `backend/.env`.
+  - A password was briefly placed in `backend/.env.example` instead of `backend/.env`; restored `backend/.env.example` to safe `YOUR_DB_USER:YOUR_DB_PASSWORD` placeholders.
+- **Corrections Made by Me:** Entered the PostgreSQL password locally into `backend/.env` and confirmed `backend/.env.example` stayed clean.
+- **Git Commit:** Included in `97dc99f` — `feat: configure PostgreSQL/Prisma, fix hold timezone, and redesign SeatSync UI`
+
+---
+
+## Phase 16: Running Servers, Sample Data, `JWT_SECRET`, API Checks & Timezone Integration Fix
+
+- **Date:** 2026-12-08 (`21:51 +05:30` – `22:50 +05:30`)
+- **Prompts Given to Antigravity:**
+  1. *(2026-12-08 `21:51 +05:30`)* `run the code`
+  2. *(2026-12-08 `22:01 +05:30`)* `yes I would like to add some samples events. And kindly let me to how to replace the JWT_SECRET.`
+  3. *(2026-12-08 `22:36 +05:30`)* `done`
+  4. *(2026-12-08 `22:38 +05:30`)* `how can I check the api handlings`
+  5. *(2026-12-08 `22:50 +05:30`)* `can you solve the integration.`
+- **Summary of AI-Generated Output:**
+  - Started the Express backend (`http://localhost:5000`) and Vite frontend (`http://localhost:5173/`) outside the sandbox, seeded 5 sample events via `npm run prisma:seed`, and provided instructions for generating and updating `JWT_SECRET` in `backend/.env` plus PowerShell/DevTools API inspection examples.
+  - Diagnosed why `npm run test:integration` failed (`5/8` failed with `This seat hold has expired and cannot be confirmed.`): `SeatHold.expiresAt` was `TIMESTAMP(3)` without time zone while PostgreSQL ran in `Asia/Calcutta` (`UTC+05:30`), shifting raw SQL `NOW()` comparisons by 5.5 hours.
+  - Updated `SeatHold.expiresAt` in `backend/prisma/schema.prisma` to `@db.Timestamptz(3)` and added migration `20261208000000_seat_hold_expires_at_timestamptz/migration.sql`. Verified all `8/8` PostgreSQL integration tests and `56/56` backend unit tests pass.
+- **Problems / Issues Noticed:**
+  - Integration tests revealed the `TIMESTAMP(3)` vs `TIMESTAMPTZ` `NOW()` mismatch under non-UTC PostgreSQL sessions (`Asia/Calcutta`).
+- **Corrections Made by Me:** Replaced `JWT_SECRET` locally in `backend/.env`.
+- **Git Commit:** Included in `97dc99f` — `feat: configure PostgreSQL/Prisma, fix hold timezone, and redesign SeatSync UI`
+
+---
+
+## Phase 17: Editorial UI Redesign, Typography, Palette Adjustment & Deployment Prep
+
+- **Date:** 2026-12-08 (`23:56 +05:30`) – 2026-12-09 (`00:32 +05:30`)
+- **Prompts Given to Antigravity:**
+  1. *(2026-12-08 `23:56 +05:30`)*
+     > Redesign the complete frontend UI of my existing SeatSync Event Booking Application inspired by the Dribbble editorial outdoor-adventure aesthetic (`#030302`, `#171713`, `#564328`, `#F6F6F6`, `#656355`, `#A9AEA8`, `#9CC63C`, `#976044`, `#788868`), without creating a mountain biking site or altering backend APIs, Prisma schema, or booking/auth rules. Include sticky/mobile Navbar, full-screen Hero (`MAKE EVERY MOMENT AN EXPERIENCE.`), real API Featured Events (`FIND YOUR NEXT EXPERIENCE.`), Event Categories, redesigned Event Details with 5-step booking flow, My Bookings dashboard, Login/Register split pages, Footer, animations, and responsiveness.
+  2. *(2026-12-09 `00:13 +05:30`)* `can you the whole font in to the bubble font.`
+  3. *(2026-12-09 `00:21 +05:30`)* `just change the green colour into grey dont change any thing.`
+  4. *(2026-12-09 `00:32 +05:30`)* `push the files  into the git repo make sure it is ready to deploy`
+- **Summary of AI-Generated Output:**
+  - Generated 7 local 16:9 event photography assets (`frontend/public/images/hero-experience.jpg` and 6 `cat-*.jpg` images) and redesigned `index.css`, `favicon.svg`, `formatEvent.js`, `Navbar.jsx`, `Footer.jsx`, `EventCard.jsx`, `BookingCard.jsx`, `HomePage.jsx`, `EventsPage.jsx`, `EventDetailsPage.jsx`, `MyBookingsPage.jsx`, `LoginPage.jsx`, `RegisterPage.jsx`, and `NotFoundPage.jsx`.
+  - Updated site-wide typography in `frontend/index.html` and `frontend/src/index.css` to bubble fonts (`DynaPuff` and `Fredoka`), then swapped all green accents (`#9CC63C`, `#788868`, `rgba(156, 198, 60, ...)`) to neutral grey (`#B5BAB4`, `#CFD3CE`, `#7C807B`).
+  - Added deploy readiness settings: `postinstall: "prisma generate"` and `engines` in `backend/package.json`, `engines` in `frontend/package.json`, SPA rewrites (`frontend/vercel.json`, `frontend/public/_redirects`), and a Deployment Checklist in `README.md`.
+- **Problems / Issues Noticed:**
+  - `appWorkflow.test.jsx` needed selector updates for the new hero headline (`MAKE EVERY MOMENT AN EXPERIENCE.`), `Explore Events` nav label, and longer `bcrypt` wait timeouts under load.
+  - Live Chrome DevTools visual inspection could not connect (`DevToolsActivePort` missing).
+  - Client-side event category inference was used because the backend `Event` model has no `category` field.
+- **Corrections Made by Me:** Requested bubble typography and switching green accents to grey, then approved commit and push.
+- **Git Commit:** `97dc99f` — `feat: configure PostgreSQL/Prisma, fix hold timezone, and redesign SeatSync UI` (pushed to `main`)
+
+---
+
+## Phase 18: Bug Audit, Hardening Fixes & Prompt Log Update
+
+- **Date:** 2026-12-09 (`17:25 +05:30` – `17:59 +05:30`)
+- **Prompts Given to Antigravity:**
+  1. *(2026-12-09 `17:25 +05:30`)* `can you test the code and find any bugs are there.`
+  2. *(2026-12-09 `17:43 +05:30`)*
+     > Fix all five identified bugs carefully: (1) Express reverse-proxy rate limiter configuration, (2) Stale hold and booking state after logout or event switching, (3) Trailing slash handling in `CLIENT_URL` and `VITE_API_BASE_URL`, (4) Expiring overdue holds before event capacity updates, (5) Repeated Categories and About navbar scrolling. Add/update automated tests for all five fixes and run all relevant tests.
+  3. *(2026-12-09 `17:50 +05:30`)* `yes commit and push them into git repo`
+  4. *(2026-12-09 `17:59 +05:30`)* `can you add all the prompts I used in this conversation into the prompts.md file`
+- **Summary of AI-Generated Output:**
+  - Audited backend and frontend code plus live edge-case probes (reproducing `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR` on `X-Forwarded-For` requests).
+  - Fixed all 5 bugs across `backend/src/config/env.js`, `backend/src/app.js`, `backend/src/controllers/event.controller.js`, `frontend/src/pages/EventDetailsPage.jsx`, `frontend/src/pages/HomePage.jsx`, and `frontend/src/services/api.js`.
+  - Added regression tests in `backend/tests/unit/security.test.js`, `backend/tests/unit/events.test.js`, and `frontend/src/tests/appWorkflow.test.jsx` (`58/58` backend unit tests, `8/8` PostgreSQL integration tests, `5/5` frontend Vitest tests, and `vite build` all passing).
+  - Updated `PROMPTS.md` with all conversation prompts from Phase 15 through Phase 18.
+- **Problems / Issues Noticed:**
+  - Confirmed during the bug probe that `deleteEvent` with a historical `CANCELLED` booking succeeds cleanly via PostgreSQL cascade, whereas `X-Forwarded-For` triggered `express-rate-limit` `ValidationError` before `trust proxy` was configured.
+  - GitHub noted the repository moved to `https://github.com/dhanusha-2504/SeatSync.git` while forwarding pushes from `origin`.
+- **Corrections Made by Me:** Approved committing and pushing all 5 fixes and requested adding every prompt from this conversation to `PROMPTS.md`.
+- **Git Commit:** `66a41bd` — `fix: harden proxy rate limiting, CORS/API URLs, stale UI state, hold expiry, and hash scroll` *(plus pending commit for this `PROMPTS.md` update)*
