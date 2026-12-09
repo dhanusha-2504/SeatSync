@@ -10,25 +10,25 @@ const PROCESS_STEPS = [
     num: "01",
     title: "Select Your Event",
     description:
-      "Browse upcoming experiences with live PostgreSQL seat counts and transparent pricing.",
+      "Browse upcoming concerts, workshops, sports, and live gatherings with real-time seat counts.",
   },
   {
     num: "02",
     title: "Hold Seats for 10 Min",
     description:
-      "Lock your quantity atomically with a real-time countdown backed by the server clock.",
+      "Temporarily reserve your chosen seats with a live 10-minute timer while you review.",
   },
   {
     num: "03",
-    title: "Confirm Idempotently",
+    title: "Confirm Instantly",
     description:
-      "Review and finalize your reservation safely without duplicate charges or double bookings.",
+      "Finalize your reservation in one click—protected against accidental double bookings.",
   },
   {
     num: "04",
     title: "Track & Manage",
     description:
-      "Access confirmed passes or release seats anytime from your My Bookings dashboard.",
+      "View confirmed passes or cancel anytime from My Bookings so unused seats reopen right away.",
   },
 ];
 
@@ -125,16 +125,16 @@ function HomePage() {
             <p className="hero-aside-sub">
               {eventsError
                 ? "Backend connection unavailable."
-                : `${totalOpenSeats} open seats verified directly from PostgreSQL.`}
+                : `${totalOpenSeats} seats currently open across upcoming live events.`}
             </p>
             <div className="hero-aside-metrics">
               <div>
                 <span className="hero-metric-val">10 MIN</span>
-                <span className="hero-metric-key">Atomic Seat Hold</span>
+                <span className="hero-metric-key">Temporary Hold</span>
               </div>
               <div>
                 <span className="hero-metric-val">100%</span>
-                <span className="hero-metric-key">Idempotent Confirm</span>
+                <span className="hero-metric-key">Instant Confirm</span>
               </div>
             </div>
           </aside>
@@ -189,7 +189,7 @@ function HomePage() {
             <div>
               <span className="eyebrow-label">
                 <span className="eyebrow-dot" aria-hidden="true" />
-                Live From PostgreSQL
+                Featured Lineup
               </span>
               <h2 id="featured-heading" className="section-heading">
                 FIND YOUR NEXT EXPERIENCE.
@@ -306,10 +306,8 @@ function HomePage() {
           </div>
 
           <p className="category-api-note">
-            Note: Category badges on events are inferred from event titles and
-            descriptions on the client—the current backend{" "}
-            <code>/api/events</code> endpoint serves all events sorted by date
-            without server-side category filtering.
+            Category tags highlight event themes from each listing—browse the
+            full schedule to see all upcoming dates in chronological order.
           </p>
         </div>
       </section>
@@ -327,16 +325,16 @@ function HomePage() {
               About SeatSync
             </span>
             <h2 id="about-heading" className="section-heading">
-              BUILT FOR REAL-TIME PRECISION.
+              BUILT FOR EFFORTLESS BOOKING.
             </h2>
             <p className="editorial-manifesto">
-              &ldquo;Real-time seat holds, zero overselling, and calm clarity
-              from discovery to check-in.&rdquo;
+              &ldquo;Discover experiences you love, lock your seats in seconds,
+              and show up ready.&rdquo;
             </p>
             <p className="section-subtitle">
-              SeatSync pairs editorial event discovery with PostgreSQL
-              transactional seat locking, automatic hold expiration, and
-              idempotent booking confirmation.
+              From intimate acoustic nights to packed tech summits, SeatSync
+              gives every guest clear seat availability, stress-free 10-minute
+              holds, and instant booking passes—all in one place.
             </p>
           </div>
 

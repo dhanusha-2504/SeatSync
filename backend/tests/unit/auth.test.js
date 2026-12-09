@@ -177,4 +177,33 @@ describe("SeatSync Phase 4 Authentication APIs", () => {
     assert.equal(data.user.email, "alex@university.edu");
     assert.equal(data.user.passwordHash, undefined);
   });
+
+  it("7. allows registering as an organiser (role=ORGANISER -> ADMIN) and rejects invalid roles", async () => {
+    const orgRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Event Organiser",
+        email: "organiser@university.edu",
+        password: "StrongPassword123",
+        role: "ORGANISER",
+      }),
+    });
+    const orgData = await orgRes.json();
+
+    assert.equal(orgRes.status, 201);
+    assert.equal(orgData.user.role, "ADMIN");
+
+    const badRoleRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Bad Role User",
+        email: "badrole@university.edu",
+        password: "StrongPassword123",
+        role: "SUPERADMIN",
+      }),
+    });
+    assert.equal(badRoleRes.status, 400);
+  });
 });

@@ -48,8 +48,8 @@ function LoginPage() {
           </span>
           <h2>Reserve Live Moments Without Waiting.</h2>
           <p>
-            Sign in to hold seats with real-time 10-minute locks, confirm
-            bookings idempotently, and manage your upcoming passes.
+            Sign in to hold your seats with a 10-minute checkout window, confirm
+            passes in seconds, and manage your upcoming events.
           </p>
         </div>
       </div>
@@ -62,8 +62,8 @@ function LoginPage() {
         <h1>{isAuthenticated ? "Signed In" : "Welcome Back"}</h1>
         <p className="auth-subtitle">
           {isAuthenticated
-            ? "Your SeatSync student session is active."
-            : "Sign in to your SeatSync student account."}
+            ? "Your SeatSync session is active."
+            : "Sign in to your SeatSync account."}
         </p>
 
         {isAuthenticated && user ? (

@@ -58,10 +58,15 @@ export async function fetchHealthStatus() {
 /**
  * Registers a new user via POST /api/auth/register.
  */
-export async function registerUser({ name, email, password }) {
+export async function registerUser({ name, email, password, role }) {
   return requestJson("/api/auth/register", {
     method: "POST",
-    body: JSON.stringify({ name, email, password }),
+    body: JSON.stringify({
+      name,
+      email,
+      password,
+      ...(role ? { role } : {}),
+    }),
   });
 }
 

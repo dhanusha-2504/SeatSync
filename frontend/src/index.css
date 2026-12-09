@@ -1837,6 +1837,38 @@ textarea {
   gap: 1.15rem;
 }
 
+.holds-section {
+  margin-bottom: 1.5rem;
+}
+
+.holds-section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.holds-section-header h2 {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.holds-section-meta {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.holds-empty-note {
+  padding: 1rem 1.2rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
 .booking-card {
   padding: 1.35rem;
   border-radius: var(--radius-lg);

@@ -47,6 +47,7 @@ describe("SeatSync Full Frontend-Backend Integration Workflow", () => {
   const seatHolds = [];
   const bookings = [];
   let nextUserId = 1;
+  let nextEventId = 3;
   let nextHoldId = 1;
   let nextBookingId = 1;
 
@@ -56,6 +57,7 @@ describe("SeatSync Full Frontend-Backend Integration Workflow", () => {
     eventFindMany: prisma.event.findMany,
     eventCount: prisma.event.count,
     eventFindUnique: prisma.event.findUnique,
+    eventCreate: prisma.event.create,
     seatHoldFindUnique: prisma.seatHold.findUnique,
     seatHoldFindMany: prisma.seatHold.findMany,
     seatHoldCreate: prisma.seatHold.create,
@@ -252,6 +254,16 @@ describe("SeatSync Full Frontend-Backend Integration Workflow", () => {
       return p;
     };
 
+    prisma.event.create = async ({ data }) => {
+      const created = {
+        id: nextEventId++,
+        ...data,
+        createdAt: new Date(),
+      };
+      events.push(created);
+      return { ...created };
+    };
+
     prisma.seatHold.findUnique = async ({ where, include }) => {
       const found = seatHolds.find((h) => h.id === where.id);
       if (!found) return null;
@@ -338,6 +350,7 @@ describe("SeatSync Full Frontend-Backend Integration Workflow", () => {
     prisma.event.findMany = originals.eventFindMany;
     prisma.event.count = originals.eventCount;
     prisma.event.findUnique = originals.eventFindUnique;
+    prisma.event.create = originals.eventCreate;
     prisma.seatHold.findUnique = originals.seatHoldFindUnique;
     prisma.seatHold.findMany = originals.seatHoldFindMany;
     prisma.seatHold.create = originals.seatHoldCreate;
@@ -623,4 +636,102 @@ describe("SeatSync Full Frontend-Backend Integration Workflow", () => {
       Element.prototype.scrollIntoView = originalScrollIntoView;
     }
   });
+
+  it("6. allows organiser signup to create an event and shows/cancels holds on My Bookings", async () => {
+    render(<App />);
+
+    // Register as an Organiser
+    clickNavLink("Register");
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Morgan Organiser" },
+    });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "organiser@university.edu" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "StrongPass123" },
+    });
+    fireEvent.change(screen.getByLabelText("Account Type"), {
+      target: { value: "ADMIN" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Register" }));
+    expect(
+      await screen.findByText(/Account created for Morgan Organiser/i, {}, { timeout: 4000 })
+    ).toBeInTheDocument();
+
+    // Log in as the Organiser
+    clickNavLink("Login");
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "organiser@university.edu" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "StrongPass123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+    await screen.findByText(/Welcome back, Morgan Organiser/i, {}, { timeout: 4000 });
+
+    // Create an event from EventsPage UI
+    clickNavLink("Explore Events");
+    fireEvent.click(await screen.findByRole("button", { name: "+ Create Event" }));
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Organiser Live Summit" },
+    });
+    fireEvent.change(screen.getByLabelText("Location"), {
+      target: { value: "Hall C" },
+    });
+    fireEvent.change(screen.getByLabelText(/Event Date/i), {
+      target: { value: "2028-08-15T14:00" },
+    });
+    fireEvent.change(screen.getByLabelText(/Ticket Price/i), {
+      target: { value: "10" },
+    });
+    fireEvent.change(screen.getByLabelText("Total Seat Capacity"), {
+      target: { value: "40" },
+    });
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "Live summit hosted by campus organiser." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Publish Event" }));
+
+    expect(await screen.findByText("Organiser Live Summit")).toBeInTheDocument();
+    expect(screen.getByText("40 / 40 seats left")).toBeInTheDocument();
+
+    // Log out organiser and log in as student to hold seats
+    fireEvent.click(screen.getByRole("button", { name: "Logout" }));
+    clickNavLink("Login");
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "alex@university.edu" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "StrongPass123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+    await screen.findByText(/Welcome back, Alex Student/i, {}, { timeout: 4000 });
+
+    clickNavLink("Explore Events");
+    expect(await screen.findByText("Organiser Live Summit")).toBeInTheDocument();
+    const detailLinks = await screen.findAllByRole("link", { name: "View Details" });
+    fireEvent.click(detailLinks[detailLinks.length - 1]);
+    await screen.findByRole("heading", { name: "Organiser Live Summit" });
+
+    fireEvent.change(screen.getByLabelText("Number of Seats"), {
+      target: { value: "2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reserve Seats" }));
+    expect(await screen.findByText("38 seats")).toBeInTheDocument();
+
+    // Visit My Bookings and verify the active hold is listed and can be cancelled
+    clickNavLink("My Bookings");
+    const holdsSection = await screen.findByRole("region", { name: "User seat holds" });
+    const orgHeading = await within(holdsSection).findByText("Organiser Live Summit");
+    const holdCard = orgHeading.closest("article");
+    expect(within(holdCard).getByText("ACTIVE")).toBeInTheDocument();
+    expect(within(holdCard).getByRole("timer")).toHaveTextContent(/Expires in/i);
+
+    fireEvent.click(within(holdCard).getByRole("button", { name: "Cancel Hold" }));
+    expect(
+      await screen.findByText(/Hold #\d+ cancelled\. 2 seat\(s\) returned to "Organiser Live Summit" \(40 seat\(s\) now available\)\./i)
+    ).toBeInTheDocument();
+    expect(within(holdCard).getByText("CANCELLED")).toBeInTheDocument();
+  }, 15000);
 });

@@ -7,6 +7,7 @@ function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState("STUDENT");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -20,13 +21,14 @@ function RegisterPage() {
     setSubmitting(true);
 
     try {
-      const data = await registerUser({ name, email, password });
+      const data = await registerUser({ name, email, password, role });
       setSuccessMessage(
         `Account created for ${data.user.name} (${data.user.email}). You can now log in.`
       );
       setName("");
       setEmail("");
       setPassword("");
+      setRole("STUDENT");
     } catch (error) {
       setErrorMessage(
         error.message || "Unable to register. Please check your details."
@@ -53,7 +55,7 @@ function RegisterPage() {
           <h2>One Pass for Every Campus &amp; Live Experience.</h2>
           <p>
             Create your account in seconds to hold seats, track your bookings,
-            and receive instant confirmation backed by PostgreSQL.
+            and receive instant, reliable booking confirmation.
           </p>
         </div>
       </div>
@@ -134,6 +136,21 @@ function RegisterPage() {
                 minLength={8}
                 required
               />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="register-role" className="form-label">
+                Account Type
+              </label>
+              <select
+                id="register-role"
+                className="form-input"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+              >
+                <option value="STUDENT">Attendee (Browse &amp; Book Seats)</option>
+                <option value="ADMIN">Organiser (Create &amp; Manage Events)</option>
+              </select>
             </div>
 
             <button

@@ -16,9 +16,8 @@ function Footer() {
               <span className="footer-brand">SeatSync</span>
             </Link>
             <p className="footer-text">
-              Editorial event discovery and real-time seat reservations. Built
-              for live experiences, clear seat availability, and effortless
-              booking management.
+              Discover live events, hold your seats with confidence, and manage
+              every booking in one streamlined place.
             </p>
           </div>
 
@@ -46,7 +45,7 @@ function Footer() {
           <span>
             &copy; {new Date().getFullYear()} SeatSync. All rights reserved.
           </span>
-          <span>Live Seat Holds &amp; PostgreSQL Availability</span>
+          <span>Real-Time Seat Holds &amp; Instant Confirmation</span>
         </div>
       </div>
     </footer>

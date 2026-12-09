@@ -29,10 +29,37 @@ function getJwtSecret() {
   return secret;
 }
 
+function normalizeRegistrationRole(rawRole) {
+  if (rawRole === undefined || rawRole === null || rawRole === "") {
+    return "STUDENT";
+  }
+  if (typeof rawRole !== "string") {
+    throw createHttpError(
+      400,
+      "Invalid account role. Allowed values: STUDENT, ORGANISER."
+    );
+  }
+  const normalized = rawRole.trim().toUpperCase();
+  if (normalized === "STUDENT" || normalized === "ATTENDEE") {
+    return "STUDENT";
+  }
+  if (
+    normalized === "ADMIN" ||
+    normalized === "ORGANISER" ||
+    normalized === "ORGANIZER"
+  ) {
+    return "ADMIN";
+  }
+  throw createHttpError(
+    400,
+    "Invalid account role. Allowed values: STUDENT, ORGANISER."
+  );
+}
+
 /**
  * Sanitizes and validates registration inputs.
  */
-function validateRegistrationInput({ name, email, password }) {
+function validateRegistrationInput({ name, email, password, role }) {
   if (
     typeof name !== "string" ||
     typeof email !== "string" ||
@@ -43,6 +70,7 @@ function validateRegistrationInput({ name, email, password }) {
 
   const sanitizedName = name.trim();
   const sanitizedEmail = email.trim().toLowerCase();
+  const resolvedRole = normalizeRegistrationRole(role);
 
   if (sanitizedName.length < 2 || sanitizedName.length > 100) {
     throw createHttpError(
@@ -66,6 +94,7 @@ function validateRegistrationInput({ name, email, password }) {
     name: sanitizedName,
     email: sanitizedEmail,
     password,
+    role: resolvedRole,
   };
 }
 
@@ -95,11 +124,10 @@ function validateLoginInput({ email, password }) {
 }
 
 /**
- * Registers a new student user with a bcrypt-hashed password.
- * Role is always forced to STUDENT on registration.
+ * Registers a new user (defaults to STUDENT; accepts ORGANISER/ADMIN when selected).
  */
 async function registerUser(rawInput) {
-  const { name, email, password } = validateRegistrationInput(rawInput);
+  const { name, email, password, role } = validateRegistrationInput(rawInput);
 
   const existingUser = await prisma.user.findUnique({
     where: { email },
@@ -116,7 +144,7 @@ async function registerUser(rawInput) {
       name,
       email,
       passwordHash,
-      role: "STUDENT",
+      role,
     },
     select: {
       id: true,

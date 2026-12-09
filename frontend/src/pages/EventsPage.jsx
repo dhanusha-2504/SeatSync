@@ -99,7 +99,7 @@ function EventsPage() {
         <div className="page-header">
           <span className="eyebrow-label">
             <span className="eyebrow-dot" aria-hidden="true" />
-            Live PostgreSQL Directory
+            All Upcoming Events
           </span>
           <h1>Upcoming Campus Events</h1>
           <p className="page-subtitle">
