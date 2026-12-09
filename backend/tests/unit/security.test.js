@@ -173,4 +173,58 @@ describe("SeatSync Phase 12 Security & Error Handling Unit Tests", () => {
       await new Promise((resolve) => localServer.close(resolve));
     }
   });
+
+  it("7. configures trust proxy for X-Forwarded-For and normalizes trailing slash in CLIENT_URL for CORS", async () => {
+    assert.equal(app.get("trust proxy"), 1);
+
+    const prevClientUrl = process.env.CLIENT_URL;
+    process.env.CLIENT_URL = "https://seatsync.example.com/";
+
+    const originalConsoleError = console.error;
+    const errorsLogged = [];
+    console.error = (...args) => {
+      errorsLogged.push(args.map(String).join(" "));
+    };
+
+    try {
+      const allowedRes = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: "https://seatsync.example.com" },
+      });
+      assert.equal(allowedRes.status, 200);
+      assert.equal(
+        allowedRes.headers.get("access-control-allow-origin"),
+        "https://seatsync.example.com"
+      );
+
+      const blockedRes = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: "https://evil.example.com" },
+      });
+      assert.equal(blockedRes.status, 200);
+      assert.equal(blockedRes.headers.get("access-control-allow-origin"), null);
+
+      // Verify X-Forwarded-For against /api/auth/login does not emit ERR_ERL_UNEXPECTED_X_FORWARDED_FOR
+      const xffRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "203.0.113.42",
+        },
+        body: "{}",
+      });
+      assert.equal(xffRes.status, 400);
+      assert.equal(
+        errorsLogged.some((msg) =>
+          msg.includes("ERR_ERL_UNEXPECTED_X_FORWARDED_FOR")
+        ),
+        false
+      );
+    } finally {
+      console.error = originalConsoleError;
+      if (prevClientUrl === undefined) {
+        delete process.env.CLIENT_URL;
+      } else {
+        process.env.CLIENT_URL = prevClientUrl;
+      }
+    }
+  });
 });

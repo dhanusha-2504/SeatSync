@@ -66,7 +66,7 @@ function HomePage() {
     if (el && typeof el.scrollIntoView === "function") {
       el.scrollIntoView({ behavior: "smooth" });
     }
-  }, [location.hash]);
+  }, [location.hash, location.key]);
 
   const totalOpenSeats = featuredEvents.reduce(
     (sum, ev) => sum + Math.max(0, Number(ev.remainingSeats) || 0),

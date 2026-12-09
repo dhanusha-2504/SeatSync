@@ -1,7 +1,8 @@
 import { createRequire } from "module";
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import App from "../App";
+import { buildApiUrl, normalizeApiBaseUrl } from "../services/api";
 
 const require = createRequire(import.meta.url);
 
@@ -551,5 +552,75 @@ describe("SeatSync Full Frontend-Backend Integration Workflow", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("EXPIRED")).toBeInTheDocument();
     expect(await screen.findByText("10 / 10")).toBeInTheDocument();
+  });
+
+  it("4. normalizes trailing slashes on VITE_API_BASE_URL", () => {
+    expect(normalizeApiBaseUrl("https://api.seatsync.app///")).toBe(
+      "https://api.seatsync.app"
+    );
+    expect(buildApiUrl("/api/events", "https://api.seatsync.app/")).toBe(
+      "https://api.seatsync.app/api/events"
+    );
+    expect(buildApiUrl("api/health", "https://api.seatsync.app/")).toBe(
+      "https://api.seatsync.app/api/health"
+    );
+    expect(buildApiUrl("/api/events", "")).toBe("/api/events");
+  });
+
+  it("5. clears stale hold state on logout/event switch and re-scrolls on repeated navbar hash clicks", async () => {
+    const scrollSpy = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollSpy;
+
+    try {
+      render(<App />);
+
+      // Repeated Categories / About clicks on HomePage should scroll every time
+      clickNavLink("Categories");
+      await waitFor(() => expect(scrollSpy).toHaveBeenCalledTimes(1));
+      clickNavLink("Categories");
+      await waitFor(() => expect(scrollSpy).toHaveBeenCalledTimes(2));
+      clickNavLink("About");
+      await waitFor(() => expect(scrollSpy).toHaveBeenCalledTimes(3));
+
+      // Log in, hold seats on Event 1, then verify Logout clears stale hold card immediately
+      clickNavLink("Login");
+      fireEvent.change(screen.getByLabelText("Email"), {
+        target: { value: "alex@university.edu" },
+      });
+      fireEvent.change(screen.getByLabelText("Password"), {
+        target: { value: "StrongPass123" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Login" }));
+      await screen.findByText(/Welcome back, Alex Student/i, {}, { timeout: 4000 });
+
+      clickNavLink("Explore Events");
+      const detailLinks = await screen.findAllByRole("link", { name: "View Details" });
+      fireEvent.click(detailLinks[0]);
+      await screen.findByRole("heading", { name: "Campus Tech Summit" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Reserve Seats" }));
+      expect(await screen.findByText(/^Hold #\d+$/)).toBeInTheDocument();
+
+      // Switch to Event 2 via Back to Events -> View Details and ensure Event 1 hold does not leak
+      fireEvent.click(screen.getByRole("link", { name: /Back to Events/i }));
+      const eventLinksAfter = await screen.findAllByRole("link", { name: "View Details" });
+      fireEvent.click(eventLinksAfter[1]);
+      await screen.findByRole("heading", { name: "Sold Out Robotics Expo" });
+      expect(screen.queryByText(/^Hold #\d+$/)).not.toBeInTheDocument();
+
+      // Return to Event 1 (hydrates ACTIVE hold), then Logout directly on the page
+      fireEvent.click(screen.getByRole("link", { name: /Back to Events/i }));
+      const eventLinksReturn = await screen.findAllByRole("link", { name: "View Details" });
+      fireEvent.click(eventLinksReturn[0]);
+      expect(await screen.findByText(/^Hold #\d+$/)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Logout" }));
+      await waitFor(() => {
+        expect(screen.queryByText(/^Hold #\d+$/)).not.toBeInTheDocument();
+      });
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 });

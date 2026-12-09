@@ -75,6 +75,7 @@ async function getEventAvailability(req, res, next) {
  */
 async function updateEvent(req, res, next) {
   try {
+    await holdService.expireOverdueHolds({ eventId: req.params.id });
     const event = await eventService.updateEvent(
       req.params.id,
       req.body || {}

@@ -1,4 +1,14 @@
-const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || "";
+export function normalizeApiBaseUrl(rawUrl) {
+  return String(rawUrl || "").trim().replace(/\/+$/, "");
+}
+
+const API_BASE_URL = normalizeApiBaseUrl(import.meta.env?.VITE_API_BASE_URL);
+
+export function buildApiUrl(path, baseUrl = API_BASE_URL) {
+  const normalizedBase = normalizeApiBaseUrl(baseUrl);
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  return `${normalizedBase}${normalizedPath}`;
+}
 
 /**
  * Helper for sending JSON requests and extracting readable error messages.
@@ -7,7 +17,7 @@ async function requestJson(path, options = {}) {
   let response;
 
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(buildApiUrl(path), {
       ...options,
       headers: {
         "Content-Type": "application/json",

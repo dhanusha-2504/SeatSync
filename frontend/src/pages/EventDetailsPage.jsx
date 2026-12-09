@@ -108,6 +108,10 @@ function EventDetailsPage() {
     setHoldError("");
     setConfirmError("");
     setQuantityError("");
+    setActiveHold(null);
+    setRemainingMs(0);
+    setConfirmIdempotencyKey("");
+    setConfirmedBooking(null);
     try {
       const [eventData, availData] = await Promise.all([
         fetchEventById(id),
@@ -141,6 +145,10 @@ function EventDetailsPage() {
     } catch (error) {
       setEvent(null);
       setAvailability(null);
+      setActiveHold(null);
+      setRemainingMs(0);
+      setConfirmIdempotencyKey("");
+      setConfirmedBooking(null);
       setErrorMessage(error.message || "Unable to load event details.");
     } finally {
       setLoading(false);

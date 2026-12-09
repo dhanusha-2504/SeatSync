@@ -36,9 +36,11 @@ describe("SeatSync Phase 5 Event Management APIs", () => {
     eventDelete: prisma.event.delete,
     seatHoldAggregate: prisma.seatHold.aggregate,
     seatHoldCount: prisma.seatHold.count,
+    seatHoldFindUnique: prisma.seatHold.findUnique,
     bookingAggregate: prisma.booking.aggregate,
     bookingCount: prisma.booking.count,
     queryRaw: prisma.$queryRaw,
+    executeRaw: prisma.$executeRaw,
     transaction: prisma.$transaction,
   };
 
@@ -50,10 +52,12 @@ describe("SeatSync Phase 5 Event Management APIs", () => {
       },
       seatHold: {
         aggregate: prisma.seatHold.aggregate,
+        findUnique: prisma.seatHold.findUnique,
       },
       booking: {
         aggregate: prisma.booking.aggregate,
       },
+      $executeRaw: prisma.$executeRaw,
     };
   }
 
@@ -131,7 +135,49 @@ describe("SeatSync Phase 5 Event Management APIs", () => {
         (b) => b.eventId === where.eventId && b.status === where.status
       ).length;
 
-    prisma.$queryRaw = async () => [];
+    prisma.seatHold.findUnique = async ({ where }) =>
+      seatHolds.find((h) => h.id === where.id) || null;
+
+    prisma.$queryRaw = async (strings, ...values) => {
+      const sql = Array.isArray(strings) ? strings.join(" ") : "";
+      if (sql.includes('FROM "SeatHold"')) {
+        const now = new Date();
+        return seatHolds
+          .filter((h) => {
+            if (h.status !== "ACTIVE" || h.expiresAt > now) return false;
+            if (sql.includes('"eventId" =') && h.eventId !== values[0]) {
+              return false;
+            }
+            return true;
+          })
+          .map((h) => ({ id: h.id }));
+      }
+      return [];
+    };
+
+    prisma.$executeRaw = async (strings, ...values) => {
+      const sql = Array.isArray(strings) ? strings.join(" ") : "";
+      if (
+        sql.includes('UPDATE "SeatHold"') &&
+        sql.includes("SET \"status\" = 'EXPIRED'")
+      ) {
+        const [holdId] = values;
+        const hold = seatHolds.find((h) => h.id === holdId);
+        if (!hold || hold.status !== "ACTIVE" || hold.expiresAt > new Date()) {
+          return 0;
+        }
+        hold.status = "EXPIRED";
+        return 1;
+      }
+      if (sql.includes('UPDATE "Event"') && sql.includes('"remainingSeats" +')) {
+        const [qty, eventId] = values;
+        const ev = events.find((e) => e.id === eventId);
+        if (!ev || ev.remainingSeats + qty > ev.capacity) return 0;
+        ev.remainingSeats += qty;
+        return 1;
+      }
+      return 0;
+    };
 
     prisma.$transaction = async (fn) => fn(makeTxClient());
 
@@ -165,9 +211,11 @@ describe("SeatSync Phase 5 Event Management APIs", () => {
     prisma.event.delete = originals.eventDelete;
     prisma.seatHold.aggregate = originals.seatHoldAggregate;
     prisma.seatHold.count = originals.seatHoldCount;
+    prisma.seatHold.findUnique = originals.seatHoldFindUnique;
     prisma.booking.aggregate = originals.bookingAggregate;
     prisma.booking.count = originals.bookingCount;
     prisma.$queryRaw = originals.queryRaw;
+    prisma.$executeRaw = originals.executeRaw;
     prisma.$transaction = originals.transaction;
 
     if (server) {
@@ -391,5 +439,52 @@ describe("SeatSync Phase 5 Event Management APIs", () => {
       }
     );
     assert.equal(okDeleteRes.status, 200);
+  });
+
+  it("9. expires overdue holds before checking capacity reduction on PUT /api/events/:id", async () => {
+    const createRes = await fetch(`${baseUrl}/api/events`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        title: "Capacity Update Event",
+        description: "Tests overdue hold reclamation before capacity shrink.",
+        location: "Hall B",
+        eventDate: "2028-06-10T10:00:00.000Z",
+        ticketPrice: 10,
+        capacity: 50,
+      }),
+    });
+    const createdData = await createRes.json();
+    assert.equal(createRes.status, 201);
+    const evId = createdData.event.id;
+
+    // Simulate an already-expired 30-seat hold still occupying remainingSeats (20 left)
+    const evRecord = events.find((e) => e.id === evId);
+    evRecord.remainingSeats = 20;
+    seatHolds.push({
+      id: 901,
+      eventId: evId,
+      status: "ACTIVE",
+      quantity: 30,
+      expiresAt: new Date(Date.now() - 60 * 1000),
+    });
+
+    const shrinkRes = await fetch(`${baseUrl}/api/events/${evId}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ capacity: 25 }),
+    });
+    const shrinkData = await shrinkRes.json();
+
+    assert.equal(shrinkRes.status, 200);
+    assert.equal(shrinkData.event.capacity, 25);
+    assert.equal(shrinkData.event.remainingSeats, 25);
+    assert.equal(seatHolds.find((h) => h.id === 901).status, "EXPIRED");
   });
 });

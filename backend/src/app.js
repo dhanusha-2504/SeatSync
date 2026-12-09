@@ -13,14 +13,36 @@ const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
 
+// Trust the first reverse-proxy hop (Render, Railway, Nginx, Cloudflare)
+// so express-rate-limit identifies client IPs without ValidationError.
+app.set("trust proxy", env.trustProxy);
+
 // Security HTTP headers & hide framework signature
 app.disable("x-powered-by");
 app.use(helmet());
 
-// Strict CORS configuration for the expected frontend origin
+function resolveAllowedOrigins() {
+  const raw = process.env.CLIENT_URL || env.clientUrl;
+  return String(raw || "")
+    .split(",")
+    .map((item) => env.normalizeOriginUrl(item))
+    .filter(Boolean);
+}
+
+// Strict CORS configuration for the expected frontend origin(s)
 app.use(
   cors({
-    origin: env.clientUrl,
+    origin(origin, callback) {
+      if (!origin) {
+        return callback(null, true);
+      }
+      const allowedOrigins = resolveAllowedOrigins();
+      const normalizedRequestOrigin = env.normalizeOriginUrl(origin);
+      if (allowedOrigins.includes(normalizedRequestOrigin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
   })
