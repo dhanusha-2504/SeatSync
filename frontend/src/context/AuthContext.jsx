@@ -1,12 +1,16 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { fetchCurrentUser } from "../services/api";
 
 const TOKEN_STORAGE_KEY = "seatsync_token";
 const AuthContext = createContext(null);
 
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
  * Provides authenticated user state, JWT session persistence, and logout helper.
- * User identity is always verified with the backend via GET /api/auth/me.
+ * User identity is verified with the backend via GET /api/auth/me.
  */
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => {
@@ -18,6 +22,7 @@ export function AuthProvider({ children }) {
   });
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(Boolean(token));
+  const skipNextVerifyRef = useRef(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -31,15 +36,35 @@ export function AuthProvider({ children }) {
         return;
       }
 
+      // Fresh loginSession already received a server-verified user + token
+      if (skipNextVerifyRef.current) {
+        skipNextVerifyRef.current = false;
+        if (isMounted) {
+          setAuthLoading(false);
+        }
+        return;
+      }
+
       setAuthLoading(true);
       try {
-        const data = await fetchCurrentUser(token);
+        let data;
+        try {
+          data = await fetchCurrentUser(token);
+        } catch (firstError) {
+          // Retry once on transient network/cold-start errors (do not retry 401/404)
+          if (firstError.status === 401 || firstError.status === 404) {
+            throw firstError;
+          }
+          await delay(800);
+          if (!isMounted) return;
+          data = await fetchCurrentUser(token);
+        }
+
         if (isMounted) {
           setUser(data.user);
         }
       } catch (error) {
         if (isMounted) {
-          // Clear invalid or expired tokens returned by the backend
           if (error.status === 401 || error.status === 404) {
             try {
               localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -47,8 +72,8 @@ export function AuthProvider({ children }) {
               // Ignore storage errors in restricted environments
             }
             setToken("");
+            setUser(null);
           }
-          setUser(null);
         }
       } finally {
         if (isMounted) {
@@ -70,11 +95,14 @@ export function AuthProvider({ children }) {
     } catch {
       // Ignore storage errors in restricted environments
     }
+    skipNextVerifyRef.current = Boolean(authenticatedUser);
     setToken(newToken);
     setUser(authenticatedUser);
+    setAuthLoading(false);
   }
 
   function logout() {
+    skipNextVerifyRef.current = false;
     try {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
     } catch {

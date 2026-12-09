@@ -227,4 +227,31 @@ describe("SeatSync Phase 12 Security & Error Handling Unit Tests", () => {
       }
     }
   });
+
+  it("8. allows deployed Vercel origins, Vercel preview URLs, localhost, and OPTIONS preflight headers", async () => {
+    const originsToAllow = [
+      "https://seat-sync-3y53.vercel.app",
+      "https://seat-sync-3y53-git-main.vercel.app",
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+    ];
+
+    for (const origin of originsToAllow) {
+      const preflight = await fetch(`${baseUrl}/api/auth/login`, {
+        method: "OPTIONS",
+        headers: {
+          Origin: origin,
+          "Access-Control-Request-Method": "POST",
+          "Access-Control-Request-Headers":
+            "Content-Type, Authorization, Idempotency-Key",
+        },
+      });
+      assert.equal(preflight.status, 204);
+      assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+      assert.equal(
+        preflight.headers.get("access-control-allow-credentials"),
+        "true"
+      );
+    }
+  });
 });

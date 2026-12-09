@@ -19,7 +19,7 @@ function createHttpError(statusCode, message) {
  * Ensures JWT_SECRET is configured before signing or verifying tokens.
  */
 function getJwtSecret() {
-  const secret = process.env.JWT_SECRET || env.jwtSecret;
+  const secret = String(process.env.JWT_SECRET || env.jwtSecret || "").trim();
   if (!secret) {
     throw createHttpError(
       500,

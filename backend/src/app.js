@@ -21,6 +21,11 @@ app.set("trust proxy", env.trustProxy);
 app.disable("x-powered-by");
 app.use(helmet());
 
+const DEPLOYED_FRONTEND_ORIGIN_REGEX =
+  /^https:\/\/seat-sync-3y53(?:-[a-z0-9-]+)?\.vercel\.app$/i;
+const LOCALHOST_ORIGIN_REGEX =
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+
 function resolveAllowedOrigins() {
   const raw = process.env.CLIENT_URL || env.clientUrl;
   return String(raw || "")
@@ -29,24 +34,47 @@ function resolveAllowedOrigins() {
     .filter(Boolean);
 }
 
-// Strict CORS configuration for the expected frontend origin(s)
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin) {
-        return callback(null, true);
-      }
-      const allowedOrigins = resolveAllowedOrigins();
-      const normalizedRequestOrigin = env.normalizeOriginUrl(origin);
-      if (allowedOrigins.includes(normalizedRequestOrigin)) {
-        return callback(null, true);
-      }
-      return callback(null, false);
-    },
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
-  })
-);
+function isOriginAllowed(origin) {
+  const normalized = env.normalizeOriginUrl(origin);
+  if (!normalized) return false;
+
+  if (resolveAllowedOrigins().includes(normalized)) {
+    return true;
+  }
+
+  if (DEPLOYED_FRONTEND_ORIGIN_REGEX.test(normalized)) {
+    return true;
+  }
+
+  if (
+    process.env.ALLOW_LOCALHOST_CORS !== "false" &&
+    LOCALHOST_ORIGIN_REGEX.test(normalized)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+const corsOptions = {
+  origin(origin, callback) {
+    if (!origin) {
+      return callback(null, true);
+    }
+    if (isOriginAllowed(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
+  credentials: true,
+  optionsSuccessStatus: 204,
+};
+
+// Strict CORS configuration for deployed, preview, and localhost origins
+app.use(cors(corsOptions));
+app.options("*", cors(corsOptions));
 
 // Limit JSON request body size to mitigate large-payload abuse
 app.use(express.json({ limit: "16kb" }));
